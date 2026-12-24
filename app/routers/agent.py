@@ -426,7 +426,16 @@ async def modify_source(
     await db.commit()
     await db.refresh(row)
     knowledge.invalidate_cache()
-    return KnowledgeSourceResponse.model_validate(row)
+    item = KnowledgeSourceResponse.model_validate(row)
+    item.documents = int(
+        (
+            await db.execute(
+                select(func.count(AgentKnowledgeDocument.id)).where(AgentKnowledgeDocument.source_id == row.id)
+            )
+        ).scalar()
+        or 0
+    )
+    return item
 
 
 @router.delete("/knowledge/sources/{source_id}", status_code=status.HTTP_204_NO_CONTENT)

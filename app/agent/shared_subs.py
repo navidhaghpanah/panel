@@ -398,7 +398,10 @@ async def list_sources(db: AsyncSession) -> list[SharedSubSourceResponse]:
 
 
 async def create_source(db: AsyncSession, payload: SharedSubSourceCreate) -> SharedSubSourceResponse:
-    net.validate_public_url(payload.url)
+    try:
+        net.validate_public_url(payload.url)
+    except net.FetchError as exc:
+        raise SharedSubError(str(exc), status_code=400) from exc
     exists = (await db.execute(select(SharedSubSource).where(SharedSubSource.url == payload.url))).scalar_one_or_none()
     if exists is not None:
         raise SharedSubError("This source URL already exists", status_code=409)
@@ -421,7 +424,10 @@ async def modify_source(db: AsyncSession, source_id: int, payload: SharedSubSour
         raise SharedSubError("Source not found", status_code=404)
     data = payload.model_dump(exclude_unset=True)
     if data.get("url"):
-        net.validate_public_url(data["url"])
+        try:
+            net.validate_public_url(data["url"])
+        except net.FetchError as exc:
+            raise SharedSubError(str(exc), status_code=400) from exc
     for key, value in data.items():
         setattr(row, key, value)
     await db.commit()

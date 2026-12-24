@@ -56,7 +56,7 @@ class AgentKnowledgeSource(Base, CreatedAtUTCMixin):
     last_sync_status: Mapped[str | None] = mapped_column(String(16), default=None)
     last_sync_error: Mapped[str | None] = mapped_column(String(500), default=None)
     last_sync_documents: Mapped[int] = mapped_column(Integer, default=0)
-    documents: Mapped[list[AgentKnowledgeDocument]] = relationship(
+    document_rows: Mapped[list[AgentKnowledgeDocument]] = relationship(
         back_populates="source", init=False, cascade="all, delete-orphan"
     )
 
@@ -82,7 +82,7 @@ class AgentKnowledgeDocument(Base, IdMixin):
     updated_at: Mapped[dt] = mapped_column(
         DateTime(timezone=True), default_factory=_utcnow, onupdate=_utcnow, init=False
     )
-    source: Mapped[AgentKnowledgeSource] = relationship(back_populates="documents", init=False)
+    source: Mapped[AgentKnowledgeSource] = relationship(back_populates="document_rows", init=False)
 
 
 # ---------------------------------------------------------------------------
