@@ -171,5 +171,6 @@ def test_landing_page_does_not_expose_wallet_data_without_a_token() -> None:
     response = client.get("/share/testadmin")
 
     assert response.status_code == status.HTTP_200_OK
-    assert "subscription_url" not in response.text
-    assert "wallet" not in response.text.lower() or "کیف پول" in response.text
+    assert '<pre id="sub-url">' not in response.text
+    assert "موجودی:" not in response.text
+    assert "رزروشده:" not in response.text

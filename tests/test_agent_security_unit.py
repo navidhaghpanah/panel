@@ -97,7 +97,8 @@ def test_write_tools_need_agent_execute(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_read_tools_do_not_need_agent_execute(monkeypatch: pytest.MonkeyPatch) -> None:
     actor = AgentActor(tier=AgentTier.ADMIN, admin=SimpleNamespace(username="admin", is_owner=False))
-    monkeypatch.setattr(AgentActor, "can", lambda self, resource, action: (resource, action) == ("agent", "read"))
+    granted: set[tuple[str, str]] = {("agent", "read"), ("nodes", "read")}
+    monkeypatch.setattr(AgentActor, "can", lambda self, resource, action: (resource, action) in granted)
 
     list_nodes = tools.TOOLS["admin_list_nodes"]
     assert tools.is_available(list_nodes, actor, AgentSettings()) is True

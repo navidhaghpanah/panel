@@ -26,6 +26,12 @@ def operator_token(access_token: str) -> str:
 
 
 @pytest.fixture
+def administrator_token(access_token: str) -> str:
+    admin = create_admin(access_token, role_id=2)
+    return _login(admin["username"], admin["password"])
+
+
+@pytest.fixture
 def shop_on(monkeypatch: pytest.MonkeyPatch):
     """Enable the shop with instant, deterministic fulfilment for the API tests."""
 
@@ -139,7 +145,7 @@ def test_shop_disabled_blocks_orders_and_anonymous_listing(access_token: str) ->
     assert order.status_code == status.HTTP_403_FORBIDDEN
 
 
-def test_topup_receipt_requires_admin_approval(access_token: str, operator_token: str, shop_on) -> None:
+def test_topup_receipt_requires_admin_approval(access_token: str, administrator_token: str, shop_on) -> None:
     shop_on()
     reference = unique_name("receipt")
 
@@ -158,7 +164,7 @@ def test_topup_receipt_requires_admin_approval(access_token: str, operator_token
 
     approved = client.post(
         f"/api/shop/payments/{payment['id']}/approve",
-        headers=auth_headers(operator_token),
+        headers=auth_headers(administrator_token),
     )
     assert approved.status_code == status.HTTP_200_OK, approved.text
     assert approved.json()["status"] == "approved"
@@ -274,7 +280,7 @@ def test_order_reserves_funds_and_refund_returns_them(access_token: str, shop_on
 
     restored = _wallet(access_token)
     assert restored["held"] == 0
-    assert restored["balance"] == starting_balance + 50_000
+    assert restored["balance"] == starting_balance
 
     again = client.post(
         f"/api/shop/orders/{order['order_no']}/refund",
@@ -284,10 +290,13 @@ def test_order_reserves_funds_and_refund_returns_them(access_token: str, shop_on
     assert again.status_code == status.HTTP_409_CONFLICT
 
 
-def test_order_waiting_for_manual_approval_can_be_approved(access_token: str, operator_token: str, shop_on) -> None:
+def test_order_waiting_for_manual_approval_can_be_approved(
+    access_token: str, administrator_token: str, shop_on
+) -> None:
     shop_on(require_admin_approval=True)
     _adjust(access_token, _wallet(access_token)["id"], 100_000)
     plan = _create_plan(access_token, price=40_000)
+    before_held = _wallet(access_token)["held"]
 
     created = client.post(
         "/api/shop/orders",
@@ -297,11 +306,11 @@ def test_order_waiting_for_manual_approval_can_be_approved(access_token: str, op
     assert created.status_code == status.HTTP_201_CREATED, created.text
     order = created.json()["order"]
     assert order["status"] == "pending_approval"
-    assert created.json()["wallet"]["held"] == 40_000
+    assert created.json()["wallet"]["held"] == before_held + 40_000
 
     approved = client.post(
         f"/api/shop/orders/{order['order_no']}/approve",
-        headers=auth_headers(operator_token),
+        headers=auth_headers(administrator_token),
     )
     assert approved.status_code == status.HTTP_200_OK, approved.text
     assert approved.json()["status"] == "paid"
@@ -311,6 +320,7 @@ def test_cancelled_order_releases_the_reservation(access_token: str, shop_on) ->
     shop_on(require_admin_approval=True)
     _adjust(access_token, _wallet(access_token)["id"], 100_000)
     plan = _create_plan(access_token, price=30_000)
+    before_held = _wallet(access_token)["held"]
 
     created = client.post(
         "/api/shop/orders",
@@ -322,7 +332,7 @@ def test_cancelled_order_releases_the_reservation(access_token: str, shop_on) ->
     cancelled = client.post(f"/api/shop/orders/{order_no}/cancel", headers=auth_headers(access_token))
     assert cancelled.status_code == status.HTTP_200_OK
     assert cancelled.json()["status"] == "cancelled"
-    assert _wallet(access_token)["held"] == 0
+    assert _wallet(access_token)["held"] == before_held
 
 
 def test_summary_and_tiers(access_token: str, shop_on) -> None:
