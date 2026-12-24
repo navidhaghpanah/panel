@@ -57,7 +57,7 @@ from app.settings import agent_settings
 from app.utils import responses
 
 from .authentication import require_owner, require_permission
-from .dependencies.actor import optional_admin, require_actor
+from .dependencies.actor import optional_admin, require_actor, require_admin_permission
 
 router = APIRouter(tags=["Agent"], prefix="/api/agent", responses={401: responses._401, 403: responses._403})
 page_router = APIRouter(tags=["Agent"], include_in_schema=False)
@@ -471,6 +471,7 @@ async def create_smart_test(
     settings = await agent_settings()
     actor: AgentActor | None = None
     if admin is not None:
+        require_admin_permission(admin, "agent", "read")
         actor = AgentActor.from_admin(admin)
     channel = "api" if admin is not None else ("landing" if payload.token else "web")
     if settings.smart_connection.require_token and actor is None and not payload.token:

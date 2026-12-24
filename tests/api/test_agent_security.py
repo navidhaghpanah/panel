@@ -69,6 +69,40 @@ def test_admin_without_agent_permissions_is_denied(access_token: str) -> None:
     assert shop_summary.status_code == status.HTTP_403_FORBIDDEN
 
 
+def test_admin_without_shop_permissions_cannot_use_customer_endpoints(access_token: str) -> None:
+    token = _admin_with_empty_role(access_token)
+    headers = auth_headers(token)
+
+    assert client.get("/api/shop/plans", headers=headers).status_code == status.HTTP_403_FORBIDDEN
+    assert client.get("/api/shop/wallet", headers=headers).status_code == status.HTTP_403_FORBIDDEN
+    assert client.get("/api/shop/wallet/transactions", headers=headers).status_code == status.HTTP_403_FORBIDDEN
+    assert (
+        client.post(
+            "/api/shop/wallet/topup",
+            headers=headers,
+            json={"amount": 10_000, "reference": "ref-admin-1"},
+        ).status_code
+        == status.HTTP_403_FORBIDDEN
+    )
+    assert client.get("/api/shop/orders", headers=headers).status_code == status.HTTP_403_FORBIDDEN
+    assert (
+        client.post("/api/shop/orders", headers=headers, json={"plan_id": 1}).status_code == status.HTTP_403_FORBIDDEN
+    )
+    assert client.post("/api/shop/orders/PG1/cancel", headers=headers).status_code == status.HTTP_403_FORBIDDEN
+    assert (
+        client.post(
+            "/api/shop/payments",
+            headers=headers,
+            json={"order_no": "PG1", "method": "card", "reference": "ref-admin-2"},
+        ).status_code
+        == status.HTTP_403_FORBIDDEN
+    )
+    assert (
+        client.post("/api/agent/smart-connection/tests", headers=headers, json={}).status_code
+        == status.HTTP_403_FORBIDDEN
+    )
+
+
 def test_chat_stores_redacted_secrets(access_token: str) -> None:
     bot_token = "123456789:" + "B" * 35
     panel_key = "pg_key_12345678-1234-1234-1234-123456789abc"
