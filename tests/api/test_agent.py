@@ -70,16 +70,24 @@ def test_operator_has_agent_chat_but_not_configure(operator_token: str, synced_k
     assert status_response.status_code == status.HTTP_200_OK
 
 
-def test_knowledge_sync_indexes_every_builtin_source(synced_knowledge) -> None:
+def test_knowledge_sync_indexes_every_builtin_source(access_token: str, synced_knowledge) -> None:
     body = synced_knowledge
 
-    assert body["documents"] > 0
+    # A previous sync (for example from an earlier chat test) can make this run report 0 changed
+    # documents, so the indexed totals are checked through the sources listing instead.
+    assert body["documents"] >= 0
     sources = {item["source"]: item for item in body["sources"]}
     assert {"curated-guides", "repository-docs", "panel-api", "panel-snapshot"} <= set(sources)
     assert all(item["status"] in {"ok", "skipped"} for item in sources.values())
-    assert sources["curated-guides"]["documents"] > 0
-    assert sources["repository-docs"]["documents"] > 0
-    assert sources["panel-api"]["documents"] > 0
+
+    indexed = {
+        row["name"]: row["documents"]
+        for row in client.get("/api/agent/knowledge/sources", headers=auth_headers(access_token)).json()
+    }
+    assert indexed["curated-guides"] > 0
+    assert indexed["repository-docs"] > 0
+    assert indexed["panel-api"] > 0
+    assert indexed["panel-snapshot"] > 0
 
 
 def test_knowledge_search_finds_persian_guides(access_token: str, synced_knowledge) -> None:

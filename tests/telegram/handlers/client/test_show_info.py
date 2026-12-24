@@ -1,8 +1,11 @@
 from unittest.mock import AsyncMock
 
 import pytest
+from aiogram.dispatcher.event.bases import SkipHandler
 
 from app.telegram.handlers.client import show_info
+
+TOKEN = "a1b2c3d4e5f6g7h8"
 
 
 class _TextValue(str):
@@ -22,7 +25,7 @@ def patch_texts(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_get_user_client_links_as_text(monkeypatch, fake_user, fake_message):
-    event = type(fake_message)(text="/sub/token")
+    event = type(fake_message)(text=f"/sub/{TOKEN}")
 
     monkeypatch.setattr(show_info.user_operations, "get_validated_sub", AsyncMock(return_value=fake_user))
     monkeypatch.setattr(show_info.user_operations, "validate_user", AsyncMock(return_value=fake_user))
@@ -37,7 +40,7 @@ async def test_get_user_client_links_as_text(monkeypatch, fake_user, fake_messag
 
 @pytest.mark.asyncio
 async def test_get_user_client_links_as_file(monkeypatch, fake_user, fake_message):
-    event = type(fake_message)(text="/sub/token")
+    event = type(fake_message)(text=f"/sub/{TOKEN}")
 
     monkeypatch.setattr(show_info.user_operations, "get_validated_sub", AsyncMock(return_value=fake_user))
     monkeypatch.setattr(show_info.user_operations, "validate_user", AsyncMock(return_value=fake_user))
@@ -51,7 +54,7 @@ async def test_get_user_client_links_as_file(monkeypatch, fake_user, fake_messag
 
 @pytest.mark.asyncio
 async def test_get_user_client_not_found(monkeypatch, fake_message):
-    event = type(fake_message)(text="/sub/token")
+    event = type(fake_message)(text=f"/sub/{TOKEN}")
 
     monkeypatch.setattr(show_info.user_operations, "get_validated_sub", AsyncMock(side_effect=ValueError("missing")))
 
@@ -62,7 +65,7 @@ async def test_get_user_client_not_found(monkeypatch, fake_message):
 
 @pytest.mark.asyncio
 async def test_get_user_client_links_are_escaped(monkeypatch, fake_user, fake_message):
-    event = type(fake_message)(text="/sub/token")
+    event = type(fake_message)(text=f"/sub/{TOKEN}")
 
     monkeypatch.setattr(show_info.user_operations, "get_validated_sub", AsyncMock(return_value=fake_user))
     monkeypatch.setattr(show_info.user_operations, "validate_user", AsyncMock(return_value=fake_user))
@@ -74,3 +77,11 @@ async def test_get_user_client_links_are_escaped(monkeypatch, fake_user, fake_me
     await show_info.get_user(event, db=object())
 
     assert event.answer.await_args.args[0] == "<pre>vless://a?x=1&amp;y=2#&lt;r&gt;</pre>"
+
+
+@pytest.mark.asyncio
+async def test_non_token_text_is_left_for_the_agent(fake_message):
+    event = type(fake_message)(text="سلام، چطور می‌توانم کمک کنم؟")
+
+    with pytest.raises(SkipHandler):
+        await show_info.get_user(event, db=object())

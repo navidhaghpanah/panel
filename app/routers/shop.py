@@ -57,7 +57,7 @@ async def list_plans(
     settings = await shop_settings()
     if not settings.enable and admin is None:
         raise HTTPException(status_code=403, detail="Shop is disabled")
-    actor = await require_actor(landing_token, admin, db)
+    actor = await require_actor(landing_token, admin, db, admin_permission=("shop", "read"))
     return await shop_service.list_plans(db, actor, include_disabled=admin is not None and actor.is_owner)
 
 
@@ -111,7 +111,7 @@ async def get_wallet(
     landing_token: str | None = Query(default=None, max_length=128),
 ):
     settings = await shop_settings()
-    actor = await require_actor(landing_token, admin, db)
+    actor = await require_actor(landing_token, admin, db, admin_permission=("shop", "wallet"))
     try:
         wallet = await shop_service.ensure_wallet(db, actor, settings=settings)
         await db.commit()
@@ -128,7 +128,7 @@ async def topup_wallet(
     admin: AdminDetails | None = Depends(optional_admin),
 ):
     settings = await shop_settings()
-    actor = await require_actor(payload.landing_token, admin, db)
+    actor = await require_actor(payload.landing_token, admin, db, admin_permission=("shop", "wallet"))
     try:
         return await shop_service.submit_topup(db, actor, payload, settings=settings)
     except ShopError as exc:
@@ -142,7 +142,7 @@ async def wallet_transactions(
     landing_token: str | None = Query(default=None, max_length=128),
     limit: int = Query(default=50, ge=1, le=200),
 ):
-    actor = await require_actor(landing_token, admin, db)
+    actor = await require_actor(landing_token, admin, db, admin_permission=("shop", "wallet"))
     try:
         transactions = await shop_service.list_wallet_transactions(db, actor, limit=limit)
     except ShopError as exc:
@@ -180,7 +180,7 @@ async def create_order(
     admin: AdminDetails | None = Depends(optional_admin),
 ):
     settings = await shop_settings()
-    actor = await require_actor(payload.landing_token, admin, db)
+    actor = await require_actor(payload.landing_token, admin, db, admin_permission=("shop", "buy"))
     try:
         order, wallet = await shop_service.create_order(db, actor, payload, settings=settings)
     except ShopError as exc:
@@ -206,7 +206,7 @@ async def list_orders(
     limit: int = Query(default=50, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
 ):
-    actor = await require_actor(landing_token, admin, db)
+    actor = await require_actor(landing_token, admin, db, admin_permission=("shop", "buy"))
     orders, total = await shop_service.list_orders(db, actor, status=order_status, limit=limit, offset=offset)
     return OrdersResponse(orders=orders, total=total)
 
@@ -218,7 +218,7 @@ async def cancel_order(
     admin: AdminDetails | None = Depends(optional_admin),
     landing_token: str | None = Query(default=None, max_length=128),
 ):
-    actor = await require_actor(landing_token, admin, db)
+    actor = await require_actor(landing_token, admin, db, admin_permission=("shop", "buy"))
     try:
         return await shop_service.cancel_order(db, actor, order_no)
     except ShopError as exc:
@@ -263,7 +263,7 @@ async def submit_payment(
     admin: AdminDetails | None = Depends(optional_admin),
 ):
     settings = await shop_settings()
-    actor = await require_actor(payload.landing_token, admin, db)
+    actor = await require_actor(payload.landing_token, admin, db, admin_permission=("shop", "buy"))
     try:
         return await shop_service.submit_order_receipt(db, actor, payload, settings=settings)
     except ShopError as exc:
